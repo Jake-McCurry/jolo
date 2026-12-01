@@ -17,6 +17,14 @@ Both migrated landing-page surveys must send responses directly to `https://foll
 
 **How to apply:** Keep the single decision handler and duplicate protection. Preserve Resurrection's negative-answer query parameters. Do not alter unmigrated pages or claim external GTM/GA4 receipt was verified by local checks.
 
+## Navigation timing scope
+
+The user approved removing only the compulsory minimum navigation wait, not replacing callback-driven navigation with unconditional immediate navigation.
+
+**Why:** The minimum was introduced for legacy tracking compatibility. Removing it reduces an unnecessary interruption window, but is not a proven explanation or fix for the decision-count discrepancy.
+
+**How to apply:** Preserve the callback/fallback design, link decoration, and duplicate protection when revising the survey flow.
+
 ## Historical legacy trigger settings
 
 The user supplied verified GTM settings: “JOLO-V Yes Received” and “JOLO-V Yes Rededicated” use LINK_CLICK triggers matching Click URL containing `/xp/yes-i-received-jesus` and `/xp/yes-i-rededicated`, respectively, with Page Hostname containing `jesusonline.org`. Both have `checkValidation=false` and `waitForTags=false`. These tags do not depend on the conversion CSS class or destination-page load.
