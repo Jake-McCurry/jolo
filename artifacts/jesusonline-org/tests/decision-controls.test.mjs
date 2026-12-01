@@ -193,7 +193,7 @@ for (const implementation of ["supplied", "adapted"]) {
   check("callback without a container ID remains supported", (f) => {
     f.activate("rededicated");
     f.events[0].eventCallback();
-    f.advance(implementation === "supplied" ? 0 : 1000);
+    f.advance(0);
     assert.deepEqual(f.navigations, [f.destinations.rededicated]);
   });
   check("linker decoration after synchronous callback is retained", (f) => {
@@ -203,7 +203,7 @@ for (const implementation of ["supplied", "adapted"]) {
     });
     f.activate("received");
     assert.equal(f.navigations.length, 0);
-    f.advance(implementation === "supplied" ? 0 : 1000);
+    f.advance(0);
     assert.equal(f.navigations[0], f.destinations.received + "?_gl=fixture-linker&_ga=fixture-client&_gac=fixture-campaign");
   });
   check("watchdog retains decorated query parameters too", (f) => {
@@ -221,7 +221,7 @@ for (const implementation of ["supplied", "adapted"]) {
   check("throwing tracking queue cannot strand the visitor", (f) => {
     f.window.dataLayer.push = () => { throw new Error("Blocked"); };
     f.activate("received");
-    f.advance(implementation === "supplied" ? 0 : 1000);
+    f.advance(0);
     assert.deepEqual(f.navigations, [f.destinations.received]);
   });
   check("absent dataLayer is initialized by the supplied handler", (f) => {
@@ -332,9 +332,8 @@ for (const response of ["received", "rededicated"]) {
       assert.equal(f.events.length, 1);
       assert.equal(f.events[0].decision_type, response);
       assert.equal(f.window.dataLayer, queue);
-      f.advance(999);
       assert.equal(f.navigations.length, 0);
-      f.advance(1);
+      f.advance(0);
       assert.deepEqual(f.navigations, [origin + response]);
       f.advance(2000);
       assert.equal(f.navigations.length, 1);
@@ -355,16 +354,44 @@ test("handler waits for a late decision callback but remains bounded", () => {
   assert.equal(f.navigations.length, 1);
 });
 
-test("a throwing queue still gives the original click its grace period", () => {
+for (const response of ["received", "rededicated"]) {
+  test(`${response}: callback at 250ms navigates without a one-second minimum`, () => {
+    const f = fixture("adapted");
+    f.activate(response);
+    f.advance(250);
+    assert.equal(f.navigations.length, 0);
+    f.events[0].eventCallback("GTM-PKJQNCS");
+    assert.equal(f.navigations.length, 0); // Preserve next-tick link decoration.
+    f.advance(0);
+    assert.deepEqual(f.navigations, [origin + response]);
+    f.advance(2000);
+    assert.equal(f.navigations.length, 1);
+    assert.equal(f.events.length, 1);
+  });
+
+  test(`${response}: immediate callback requests navigation before pagehide at 500ms`, () => {
+    const f = fixture("adapted");
+    f.onPush((payload) => payload.eventCallback("GTM-PKJQNCS"));
+    f.activate(response);
+    f.advance(500);
+    assert.deepEqual(f.navigations, [origin + response]);
+    f.lifecycle("pagehide");
+    f.advance(2000);
+    assert.equal(f.navigations.length, 1);
+    assert.equal(f.events.length, 1);
+    assert.equal(f.timers.size, 0);
+  });
+}
+
+test("a throwing queue navigates next tick after original click listeners finish", () => {
   const f = fixture("adapted");
   let originalClickObserved = false;
   f.window.dataLayer.push = () => { throw new Error("Blocked"); };
   f.document.addEventListener("click", () => { originalClickObserved = true; });
   f.activate("received");
   assert.equal(originalClickObserved, true);
-  f.advance(999);
   assert.equal(f.navigations.length, 0);
-  f.advance(1);
+  f.advance(0);
   assert.deepEqual(f.navigations, [origin + "received"]);
 });
 
@@ -379,7 +406,7 @@ for (const response of ["did-not-pray", "believer"]) {
   });
 }
 
-test("Back cancels the grace timer and stale callbacks cannot affect the next decision", () => {
+test("Back cancels pending navigation and stale callbacks cannot affect the next decision", () => {
   const f = fixture("adapted");
   f.activate("received");
   const oldCallback = f.events[0].eventCallback;
@@ -389,7 +416,7 @@ test("Back cancels the grace timer and stale callbacks cannot affect the next de
   f.activate("rededicated");
   oldCallback("GTM-PKJQNCS");
   f.events[1].eventCallback("GTM-PKJQNCS");
-  f.advance(1000);
+  f.advance(0);
   assert.deepEqual(f.navigations, [origin + "rededicated"]);
   assert.equal(f.events.length, 2);
   f.lifecycle("pagehide");

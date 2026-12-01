@@ -17,7 +17,6 @@ interface DecisionWindow extends Window {
 interface Selection {
   link: HTMLAnchorElement;
   timer: number | null;
-  minimumWait: number | null;
   navigationTask: number | null;
   navigationQueued: boolean;
   navigated: boolean;
@@ -76,7 +75,6 @@ export function initializeDecisionControls() {
   function restore(selection: Selection | null) {
     if (!selection) return;
     if (selection.timer !== null) window.clearTimeout(selection.timer);
-    if (selection.minimumWait !== null) window.clearTimeout(selection.minimumWait);
     if (selection.navigationTask !== null) window.clearTimeout(selection.navigationTask);
     for (const saved of selection.controls) {
       if (saved.disabled === null) saved.link.removeAttribute("aria-disabled");
@@ -96,7 +94,7 @@ export function initializeDecisionControls() {
 
   function lock(link: HTMLAnchorElement) {
     const selection: Selection = {
-      link, timer: null, minimumWait: null, navigationTask: null,
+      link, timer: null, navigationTask: null,
       navigationQueued: false, navigated: false, controls: [], statuses: [],
     };
     activeSelection = selection;
@@ -160,7 +158,6 @@ export function initializeDecisionControls() {
     // Preserve click propagation for Google's cross-domain linker. Follow URLs
     // intentionally do not match the old .org XP conversion link triggers.
     const selection = lock(link);
-    let decisionProcessed = false;
     function navigate() {
       if (activeSelection !== selection || selection.navigationQueued || selection.navigated) return;
       selection.navigationQueued = true;
@@ -175,25 +172,14 @@ export function initializeDecisionControls() {
       }, 0);
     }
 
-    // Keep the existing delivery window for the new decision event, even if a
-    // container callback runs synchronously. There is no legacy conversion path.
-    selection.minimumWait = window.setTimeout(() => {
-      selection.minimumWait = null;
-      if (decisionProcessed) navigate();
-    }, 1000);
-    function decisionComplete() {
-      decisionProcessed = true;
-      if (selection.minimumWait === null) navigate();
-    }
-
     // Independent of GTM: missing/blocked tracking still navigates at 1200ms.
     selection.timer = window.setTimeout(navigate, 1200);
     try {
       pushDecision(response, (containerId) => {
         if (containerId && containerId !== "GTM-PKJQNCS") return;
-        decisionComplete();
+        navigate();
       });
-    } catch { decisionComplete(); }
+    } catch { navigate(); }
   }
 
   document.addEventListener("click", activate);
